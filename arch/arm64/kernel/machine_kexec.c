@@ -6,6 +6,8 @@
  * Copyright (C) Huawei Futurewei Technologies.
  */
 
+#include "linux/printk.h"
+#include "linux/types.h"
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/kernel.h>
@@ -24,6 +26,7 @@
 #include <asm/page.h>
 #include <asm/sections.h>
 #include <asm/trans_pgd.h>
+#include <asm/string.h>
 
 /**
  * kexec_image_info - For debugging output.
@@ -176,8 +179,15 @@ void machine_kexec(struct kimage *kimage)
 
 	pr_info("Bye!\n");
 
+	phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x1000;
+	void *custom_mem = phys_to_virt(crashkernel_mem_end);
+	char *str = "Hello, world!\n";
+	memcpy(custom_mem, (void *)str, sizeof(char) * 16);
+	pr_info("custom_mem addr is: 0x%016llx\n", (unsigned long long)custom_mem);
+
 	local_daif_mask();
 
+	restore_thread();
 	/*
 	 * Both restart and kernel_reloc will shutdown the MMU, disable data
 	 * caches. However, restart will start new kernel or purgatory directly,
@@ -205,6 +215,96 @@ void machine_kexec(struct kimage *kimage)
 	}
 
 	BUG(); /* Should never get here. */
+}
+
+void restore_thread(void)
+{
+	if (is_crash_kernel) {
+		/*
+
+		// void *src_vaddr;
+		// void *dst_vaddr;
+		// void *src1_vaddr;
+		// void *dst1_vaddr;
+		// void *pre_sp;
+		// void *pre_pc;
+		// void *pre_now_stack_dis;
+		// void *original_stack;
+		// size_t size = 16384;
+
+		// src_vaddr = (void*)0xffff0000d9664000;
+		// dst_vaddr = (void*)((struct task_struct*)migration_threads)->stack;
+		// original_stack = dst_vaddr;
+		// memcpy(dst_vaddr, src_vaddr, size);
+		// pr_info("migration_threads: %lx\n", *(unsigned long*)((struct task_struct*)migration_threads)->stack);
+
+		// size = 8;
+		// src1_vaddr = (void*)0xffff0000d966a000;
+		// // dst_vaddr = (void*)&((struct task_struct*)migration_threads)->stack;
+		// dst1_vaddr = vmalloc(size);
+		// memcpy(dst1_vaddr, src1_vaddr, size);
+		// // TODO: add a vfree
+		// // vfree(dst_vaddr);
+
+		// // pre_now_stack_dis = dst_vaddr-dst1_vaddr;
+
+		// // pre_sp = ((struct task_struct*)migration_threads)->thread.cpu_context.sp
+		// // pre_pc = ((struct task_struct*)migration_threads)->thread.cpu_context.pc
+
+		// src_vaddr = (void*)0xffff0000d9669000;
+		// dst_vaddr = (void*)&((struct task_struct*)migration_threads)->thread.cpu_context;
+		// size = 104;
+		// memcpy(dst_vaddr, src_vaddr, size);
+
+		// pr_info("migration_threads: %lx\n", (unsigned long*)((struct task_struct*)migration_threads)->thread.cpu_context.sp);
+
+		// // ((struct task_struct*)migration_threads)->thread.cpu_context.sp
+		// // ((struct task_struct*)migration_threads)->thread.cpu_context.sp += pre_now_stack_dis;
+		// pr_info("migration_threads: %lx\n", (unsigned long*)((struct task_struct*)migration_threads)->thread.cpu_context.sp);
+		// pr_info("migration_threads: %lx\n", (void*)(*(unsigned long*)dst1_vaddr));
+		// pr_info("migration_threads: %lx\n", original_stack);
+		// pre_now_stack_dis = (void*)((struct task_struct*)migration_threads)->thread.cpu_context.sp-(void*)(*(unsigned long*)dst1_vaddr);
+		// pr_info("migration_threads: %lx\n", pre_now_stack_dis);
+		// // ((struct task_struct*)migration_threads)->thread.cpu_context.sp = (unsigned long)pre_now_stack_dis+(unsigned long)original_stack;
+		// // ((struct task_struct*)migration_threads)->thread.cpu_context.pc += pre_now_stack_dis;
+		*/
+		phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x1000;
+		void *custom_mem = phys_to_virt(crashkernel_mem_end);
+		char str[16];
+		memcpy(str, custom_mem, 16);
+		pr_info("Restored string is: %s\n", str);
+	}
+}
+
+static void machine_kexec_mask_interrupts(void)
+{
+	unsigned int i;
+	struct irq_desc *desc;
+
+	for_each_irq_desc(i, desc) {
+		struct irq_chip *chip;
+		int ret;
+
+		chip = irq_desc_get_chip(desc);
+		if (!chip)
+			continue;
+
+		/*
+		 * First try to remove the active state. If this
+		 * fails, try to EOI the interrupt.
+		 */
+		ret = irq_set_irqchip_state(i, IRQCHIP_STATE_ACTIVE, false);
+
+		if (ret && irqd_irq_inprogress(&desc->irq_data) &&
+		    chip->irq_eoi)
+			chip->irq_eoi(&desc->irq_data);
+
+		if (chip->irq_mask)
+			chip->irq_mask(&desc->irq_data);
+
+		if (chip->irq_disable && !irqd_irq_disabled(&desc->irq_data))
+			chip->irq_disable(&desc->irq_data);
+	}
 }
 
 /**

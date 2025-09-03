@@ -72,6 +72,10 @@ extern note_buf_t __percpu *crash_notes;
 #define KEXEC_CRASH_MEM_ALIGN PAGE_SIZE
 #endif
 
+#define KEXEC_CORE_NOTE_NAME	CRASH_CORE_NOTE_NAME
+
+extern bool is_crash_kernel;
+
 /*
  * This structure is used to hold the arguments that are used when loading
  * kernel binaries.
@@ -420,6 +424,7 @@ struct kimage {
 };
 
 /* kexec interface functions */
+extern void restore_thread(void);
 extern void machine_kexec(struct kimage *image);
 extern int machine_kexec_prepare(struct kimage *image);
 extern void machine_kexec_cleanup(struct kimage *image);

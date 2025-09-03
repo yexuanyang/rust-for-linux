@@ -12,6 +12,7 @@
 
 #define DEBUG		/* Enable initcall_debug */
 
+#include <linux/kexec.h>
 #include <linux/types.h>
 #include <linux/export.h>
 #include <linux/extable.h>
@@ -1108,6 +1109,8 @@ void start_kernel(void)
 #if !__has_attribute(__no_stack_protector__)
 	prevent_tail_call_optimization();
 #endif
+
+	restore_thread();
 }
 
 /* Call all constructor functions linked into the kernel. */

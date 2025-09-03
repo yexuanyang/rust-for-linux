@@ -4,6 +4,8 @@
  * Copyright (C) 2002-2004 Eric Biederman  <ebiederm@xmission.com>
  */
 
+#include "asm-generic/int-ll64.h"
+#include "asm/memory.h"
 #include <linux/buildid.h>
 #include <linux/init.h>
 #include <linux/utsname.h>
@@ -438,6 +440,10 @@ retry:
 		memblock_phys_free(crash_base, crash_size);
 		return;
 	}
+
+	void* virt_crash_base = phys_to_virt(crash_base);
+	pr_info("crashkernel base virt address is: 0x%016llx", (unsigned long long)virt_crash_base);
+	pr_info("PHYS_OFFSET is: 0x%016llx", PHYS_OFFSET);
 
 	pr_info("crashkernel reserved: 0x%016llx - 0x%016llx (%lld MB)\n",
 		crash_base, crash_base + crash_size, crash_size >> 20);

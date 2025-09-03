@@ -67,6 +67,8 @@ EXPORT_SYMBOL(memstart_addr);
  */
 phys_addr_t __ro_after_init arm64_dma_phys_limit;
 
+bool is_crash_kernel = 1;
+
 /*
  * To make optimal use of block mappings when laying out the linear
  * mapping, round down the base of physical memory to a size that can
@@ -111,6 +113,7 @@ static void __init arch_reserve_crashkernel(void)
 		return;
 
 	reserve_crashkernel_generic(crash_size, crash_base, low_size, high);
+	is_crash_kernel = 0;
 }
 
 static phys_addr_t __init max_zone_phys(phys_addr_t zone_limit)
