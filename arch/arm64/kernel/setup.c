@@ -6,6 +6,7 @@
  * Copyright (C) 2012 ARM Ltd.
  */
 
+#include "linux/printk.h"
 #include <linux/acpi.h>
 #include <linux/export.h>
 #include <linux/kernel.h>
@@ -359,6 +360,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	init_bootcpu_ops();
 	smp_init_cpus();
 	smp_build_mpidr_hash();
+
+	restore_thread();
 
 #ifdef CONFIG_ARM64_SW_TTBR0_PAN
 	/*

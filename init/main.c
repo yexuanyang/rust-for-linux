@@ -10,6 +10,8 @@
  *  Simplified starting of init:  Michael A. Griffith <grif@acm.org>
  */
 
+#include "linux/crash_dump.h"
+#include "linux/printk.h"
 #define DEBUG		/* Enable initcall_debug */
 
 #include <linux/kexec.h>
@@ -105,6 +107,7 @@
 #include <linux/randomize_kstack.h>
 #include <linux/pidfs.h>
 #include <linux/ptdump.h>
+#include <linux/kexec.h>
 #include <net/net_namespace.h>
 
 #include <asm/io.h>
@@ -1108,9 +1111,7 @@ void start_kernel(void)
 	 */
 #if !__has_attribute(__no_stack_protector__)
 	prevent_tail_call_optimization();
-#endif
-
-	restore_thread();
+#endif	
 }
 
 /* Call all constructor functions linked into the kernel. */

@@ -6,6 +6,8 @@
  * Copyright (C) Huawei Futurewei Technologies.
  */
 
+#include "linux/crash_dump.h"
+#include "linux/panic.h"
 #include "linux/printk.h"
 #include "linux/types.h"
 #include <linux/interrupt.h>
@@ -179,15 +181,18 @@ void machine_kexec(struct kimage *kimage)
 
 	pr_info("Bye!\n");
 
-	phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x1000;
+	phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x100;
 	void *custom_mem = phys_to_virt(crashkernel_mem_end);
 	char *str = "Hello, world!\n";
 	memcpy(custom_mem, (void *)str, sizeof(char) * 16);
 	pr_info("custom_mem addr is: 0x%016llx\n", (unsigned long long)custom_mem);
 
+	char echostr[16];
+	memcpy(echostr, custom_mem, 16);
+	pr_info("Restored string is: %s\n", echostr);
+
 	local_daif_mask();
 
-	restore_thread();
 	/*
 	 * Both restart and kernel_reloc will shutdown the MMU, disable data
 	 * caches. However, restart will start new kernel or purgatory directly,
@@ -219,7 +224,7 @@ void machine_kexec(struct kimage *kimage)
 
 void restore_thread(void)
 {
-	if (is_crash_kernel) {
+	if (is_kdump_kernel()) {
 		/*
 
 		// void *src_vaddr;
@@ -268,11 +273,12 @@ void restore_thread(void)
 		// // ((struct task_struct*)migration_threads)->thread.cpu_context.sp = (unsigned long)pre_now_stack_dis+(unsigned long)original_stack;
 		// // ((struct task_struct*)migration_threads)->thread.cpu_context.pc += pre_now_stack_dis;
 		*/
-		phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x1000;
+		phys_addr_t crashkernel_mem_end = 0x000000007cc00000 - 0x100;
 		void *custom_mem = phys_to_virt(crashkernel_mem_end);
 		char str[16];
 		memcpy(str, custom_mem, 16);
 		pr_info("Restored string is: %s\n", str);
+		pr_info("custom_mem addr is: 0x%016llx\n", (unsigned long long)custom_mem);
 	}
 }
 

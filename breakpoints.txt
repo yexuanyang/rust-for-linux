@@ -1,0 +1,6 @@
+break __do_sys_kexec_file_load
+break machine_kexec
+break kernel_kexec
+break __do_sys_reboot
+break panic
+break __crash_kexec

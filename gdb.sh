@@ -1,0 +1,2 @@
+#!/bin/sh
+gdb vmlinux -ex 'target remote :1234' -ex 'set architecture aarch64'
